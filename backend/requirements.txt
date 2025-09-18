@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+python-multipart
+python-docx
+PyPDF2
+python-jose[cryptography]
+passlib[bcrypt]
+SQLAlchemy
+pydantic
+aiofiles
