@@ -1,0 +1,172 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume Analyzer</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Extra style for stacking */
+    .container {
+      display: flex;
+      flex-direction: column; /* stack everything vertically */
+      align-items: center;   /* center align */
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    form, .output, #downloadBtn {
+      width: 100%;
+      margin-top: 20px;
+    }
+
+    .cta-btn {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      margin-top: 10px;
+      cursor: pointer;
+    }
+
+    #output {
+      border: 1px solid #ddd;
+      padding: 15px;
+      border-radius: 6px;
+      background: #fafafa;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <h2 class="header-title">Resume Analyzer</h2>
+    <button id="logoutBtn" class="logout-btn">Logout</button>
+  </header>
+  
+  <div class="container">
+    <h1>Upload Your Resume</h1>
+    <p>Get instant feedback with section-wise scoring.</p>
+
+    <!-- Upload Form -->
+    <form id="uploadForm" enctype="multipart/form-data">
+      <input type="file" id="resume" name="file" accept=".pdf,.docx,.doc" required>
+      <button type="submit" class="cta-btn">Upload & Analyze</button>
+    </form>
+
+    <!-- Results -->
+    <div class="output" id="output">
+      <p>Analysis results will appear here...</p>
+    </div>
+
+    <!-- Download button (hidden initially) -->
+    <button id="downloadBtn" class="cta-btn" style="display:none;">Download Resume</button>
+  </div>
+  
+  <script>
+    let latestImprovedText = null; // store improved resume text
+    let selectedTemplate = "simple"; // default template
+
+    // Upload resume
+    document.getElementById("uploadForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+
+      const fileInput = document.getElementById("resume");
+      if (!fileInput.files.length) {
+        alert("Please choose a file!");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      try {
+        const res = await fetch("http://127.0.0.1:8000/analyze_resume", {
+          method: "POST",
+          body: formData
+        });
+
+        if (!res.ok) {
+          throw new Error("Server error: " + res.status);
+        }
+
+        const data = await res.json();
+
+        // Save improved text for later download
+        latestImprovedText = data.improved_text;
+
+        document.getElementById("output").innerHTML = `
+          <h3>ATS Score: ${data.ats_score}</h3>
+          <h4>Section Scores:</h4>
+          <pre>${JSON.stringify(data.section_scores, null, 2)}</pre>
+          <h4>Suggestions:</h4>
+          <ul>${data.suggestions.map(s => `<li>${s}</li>`).join("")}</ul>
+        `;
+
+        // Show download button
+        document.getElementById("downloadBtn").style.display = "block";
+      } catch (err) {
+        document.getElementById("output").innerHTML =
+          `<p style="color:red;">Error analyzing resume: ${err.message}</p>`;
+      }
+    });
+
+    // Download improved resume as .docx
+    document.getElementById("downloadBtn").addEventListener("click", async () => {
+      if (!latestImprovedText) {
+        alert("No improved resume available!");
+        return;
+      }
+
+      try {
+        const res = await fetch("http://127.0.0.1:8000/generate_docx", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            improved_text: latestImprovedText,
+            filename: "Improved_Resume.docx",
+            template: selectedTemplate
+          })
+        });
+
+        if (!res.ok) {
+          throw new Error("Failed to generate document");
+        }
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "Improved_Resume.docx";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      } catch (err) {
+        alert("Error downloading document: " + err.message);
+      }
+    });
+
+    // Logout
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("authToken");
+      window.location.href = "login.html";
+    });
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
